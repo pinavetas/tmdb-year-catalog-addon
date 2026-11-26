@@ -8,12 +8,13 @@ test('CacheService: should cache and retrieve catalog entries', () => {
   const mockMetas: MetaPreview[] = [
     { id: 'tt1234567', type: 'movie', name: 'Test Movie', releaseInfo: '2024' }
   ];
+  const block = { metas: mockMetas, hasMore: true };
 
   assert.equal(cache.getCatalog('movie:test'), undefined);
-  cache.setCatalog('movie:test', mockMetas);
+  cache.setCatalog('movie:test', block);
 
   const cached = cache.getCatalog('movie:test');
-  assert.deepEqual(cached, mockMetas);
+  assert.deepEqual(cached, block);
 });
 
 test('CacheService: should cache and retrieve IMDb ID mappings', () => {

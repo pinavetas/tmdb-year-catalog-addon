@@ -35,15 +35,37 @@ test('TmdbClient (mock): returns a 100-item block from 5 TMDB pages with IMDb ID
 });
 
 test('TmdbClient (mock): skip maps to the next block and tolerates dropped items', async () => {
-  fake = installFakeTmdb({ totalResults: 300 });
+  fake = installFakeTmdb({ totalResults: 300, withoutImdb: new Set([2, 5, 9]) });
   const client = new TmdbClient('fakekey1234567890');
 
-  // stremio-core sends skip = count of items already received (e.g. 97 if 3 were dropped)
-  const metas = await client.getCatalog('movie', { skip: 97 });
+  const first = await client.getCatalog('movie', { skip: 0 });
+  assert.equal(first.length, 97);
+  fake.calls.length = 0;
+  const metas = await client.getCatalog('movie', { skip: first.length });
   assert.equal(metas[0].id, 'tt0000101');
   assert.deepEqual(discoverPages(fake.calls, '/discover/movie'), [6, 7, 8, 9, 10]);
 });
 
+test('TmdbClient (mock): a sparse block advances by visible titles even on a cold cache', async () => {
+  fake = installFakeTmdb({ totalResults: 140, withoutImdb: new Set(Array.from({ length: 60 }, (_, i) => i + 1)) });
+  const client = new TmdbClient('fakekey1234567890');
+  const first = await client.getCatalog('movie', { skip: 0 });
+  assert.equal(first.length, 40);
+
+  cacheService.clearAll();
+  const second = await client.getCatalog('movie', { skip: first.length });
+  assert.equal(second.length, 40);
+  assert.equal(second[0].id, 'tt0000101');
+  assert.deepEqual(await client.getCatalog('movie', { skip: first.length + second.length }), []);
+});
+
+test('TmdbClient (mock): an empty filtered block does not hide later titles', async () => {
+  fake = installFakeTmdb({ totalResults: 120, withoutImdb: new Set(Array.from({ length: 100 }, (_, i) => i + 1)) });
+  const client = new TmdbClient('fakekey1234567890');
+  const first = await client.getCatalog('movie', { skip: 0 });
+  assert.equal(first.length, 20);
+  assert.equal(first[0].id, 'tt0000101');
+});
 test('TmdbClient (mock): stops at the last TMDB page', async () => {
   fake = installFakeTmdb({ totalResults: 30 });
   const client = new TmdbClient('fakekey1234567890');

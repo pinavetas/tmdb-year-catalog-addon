@@ -2,9 +2,14 @@ import { LRUCache } from 'lru-cache';
 import { CONFIG } from '../config.js';
 import type { MetaPreview } from '../types/stremio.js';
 
+export interface CatalogBlock {
+  metas: MetaPreview[];
+  hasMore: boolean;
+}
+
 export class CacheService {
-  // In-memory cache for full catalog query responses
-  private catalogCache = new LRUCache<string, MetaPreview[]>({
+  // In-memory cache for blocks of upstream catalog pages
+  private catalogCache = new LRUCache<string, CatalogBlock>({
     max: 1000,
     ttl: CONFIG.CACHE_TTL_CATALOG_MS,
     allowStale: false,
@@ -20,11 +25,11 @@ export class CacheService {
   });
 
   // Catalog methods
-  getCatalog(key: string): MetaPreview[] | undefined {
+  getCatalog(key: string): CatalogBlock | undefined {
     return this.catalogCache.get(key);
   }
 
-  setCatalog(key: string, data: MetaPreview[]): void {
+  setCatalog(key: string, data: CatalogBlock): void {
     this.catalogCache.set(key, data);
   }
 
