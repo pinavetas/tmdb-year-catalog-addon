@@ -1,6 +1,6 @@
 import { CONFIG } from '../config.js';
 import { fetchJson, mapWithConcurrency, UpstreamError } from '../kit/upstream.js';
-import { cacheService } from './cacheService.js';
+import { cacheService, type CatalogBlock } from './cacheService.js';
 import { SEARCH_GENRES, type ParsedFilters } from './queryParser.js';
 import type { MetaPreview } from '../types/stremio.js';
 import type { AddonUserConfig } from '../types/config.js';
@@ -123,10 +123,6 @@ export class TmdbClient {
     }
   }
 
-  /**
-   * Fetches a block of up to CATALOG_PAGE_SIZE (100) titles applying filters and user config.
-   * Throws TmdbError on TMDB failures (not cached).
-   */
   /** True if a server-wide default TMDB key is configured (TMDB_API_KEY). */
   hasApiKey(): boolean {
     return this.defaultApiKey.trim().length > 0;
@@ -157,51 +153,65 @@ export class TmdbClient {
         ? userConfig?.minVotesMovie ?? CONFIG.DEFAULT_MIN_VOTES_MOVIE
         : userConfig?.minVotesSeries ?? CONFIG.DEFAULT_MIN_VOTES_SERIES;
 
-    // Pagination: stremio-core sends skip = count of already received titles. As dropped titles
-    // without IMDb ID may result in slightly under 100 items, rounding absorbs the difference
-    // and keeps pagination stable.
-    const block = Math.round(filters.skip / CONFIG.CATALOG_PAGE_SIZE);
-    const pagesPerBlock = CONFIG.CATALOG_PAGE_SIZE / TMDB_PAGE_SIZE;
-    const firstPage = block * pagesPerBlock + 1;
-
-    // 1. Cache by normalized query (results do not depend on the user's API key)
     const userLang = userConfig?.language || 'en';
     const tmdbLang = userLang === 'es' ? 'es-ES' : 'en-US';
     const rpdbKey = userConfig?.rpdbKey?.trim();
-    const { skip: _skip, ...queryFilters } = filters;
-    const cacheKey = `${type}:${JSON.stringify(queryFilters)}:${minVotes}:${block}:${tmdbLang}:${rpdbKey || ''}`;
-    const cached = cacheService.getCatalog(cacheKey);
-    if (cached) return { metas: cached, complete: true };
-
-    // 2. Search by title or discover with filters
+    const { skip, ...queryFilters } = filters;
+    const queryKey = `${type}:${JSON.stringify(queryFilters)}:${minVotes}:${tmdbLang}:${rpdbKey || ''}`;
     const fetchPage = (page: number) =>
       filters.searchTitle
         ? this.searchPage(type, filters, page, apiKey, tmdbLang)
         : this.discoverPage(type, filters, page, minVotes, apiKey, tmdbLang);
+    const minRating = filters.searchTitle ? filters.voteAverageGte : undefined;
 
+    // Stremio counts titles already delivered. A TMDB block can shrink after filtering
+    // and IMDb ID lookup, so advance by its visible count, including across empty blocks.
+    const pagesPerBlock = CONFIG.CATALOG_PAGE_SIZE / TMDB_PAGE_SIZE;
+    let remaining = skip;
+    let complete = true;
+    for (let firstPage = 1; firstPage <= TMDB_MAX_PAGE; firstPage += pagesPerBlock) {
+      const cacheKey = `${queryKey}:${firstPage}`;
+      let block = cacheService.getCatalog(cacheKey);
+      if (!block) {
+        const resolved = await this.resolveCatalogBlock(type, firstPage, fetchPage, apiKey, userLang, rpdbKey, minRating);
+        block = resolved.block;
+        if (resolved.complete) cacheService.setCatalog(cacheKey, block);
+        else complete = false;
+      }
+      if (remaining < block.metas.length) return { metas: block.metas.slice(remaining), complete };
+      if (!block.hasMore) break;
+      remaining -= block.metas.length;
+    }
+    return { metas: [], complete };
+  }
+
+  private async resolveCatalogBlock(
+    type: MediaType,
+    firstPage: number,
+    fetchPage: (page: number) => Promise<TmdbDiscoverResponse<TmdbItem>>,
+    apiKey: string,
+    userLang: NonNullable<AddonUserConfig['language']>,
+    rpdbKey: string | undefined,
+    minRating: number | undefined,
+  ): Promise<{ block: CatalogBlock; complete: boolean }> {
     const first = await fetchPage(firstPage);
-    const lastPage = Math.min(first.total_pages || 0, TMDB_MAX_PAGE, firstPage + pagesPerBlock - 1);
+    const totalPages = Math.min(first.total_pages || 0, TMDB_MAX_PAGE);
+    const lastPage = Math.min(totalPages, firstPage + CONFIG.CATALOG_PAGE_SIZE / TMDB_PAGE_SIZE - 1);
     const rest = await Promise.all(
       Array.from({ length: Math.max(0, lastPage - firstPage) }, (_, i) => fetchPage(firstPage + i + 1))
     );
 
     const seen = new Set<number>();
-    let items: TmdbItem[] = [];
+    const items: TmdbItem[] = [];
     for (const page of [first, ...rest]) {
       for (const item of page.results || []) {
-        if (!seen.has(item.id)) {
-          seen.add(item.id);
-          items.push(item);
-        }
+        if (seen.has(item.id)) continue;
+        seen.add(item.id);
+        if (minRating === undefined || item.vote_average >= minRating) items.push(item);
       }
     }
 
-    // In title searches with minimum score ("dune 7+"), filter locally
-    if (filters.searchTitle && filters.voteAverageGte !== undefined) {
-      items = items.filter((item) => item.vote_average >= filters.voteAverageGte!);
-    }
-
-    // 3. Resolve IMDb IDs with bounded concurrency (respects TMDB rate limits)
+    // Resolve IMDb IDs with bounded concurrency (respects TMDB rate limits)
     let complete = true;
     const imdbIds = await mapWithConcurrency(items, CONFIG.TMDB_CONCURRENCY, async (item) => {
       try {
@@ -221,8 +231,7 @@ export class TmdbClient {
       if (imdbId) metas.push(this.toMetaPreview(type, item, imdbId, userLang, rpdbKey));
     });
 
-    if (complete) cacheService.setCatalog(cacheKey, metas);
-    return { metas, complete };
+    return { block: { metas, hasMore: lastPage < totalPages }, complete };
   }
 
   /** Page of /discover/movie or /discover/tv */
