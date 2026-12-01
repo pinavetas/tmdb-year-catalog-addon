@@ -21,7 +21,7 @@ test('HTTP GET /manifest.json builds an absolute PNG logo URL from the forwarded
     headers: { 'x-forwarded-proto': 'https', 'x-forwarded-host': 'addon.example.com' }
   });
   const json = (await res.json()) as Manifest;
-  assert.equal(json.logo, 'https://addon.example.com/logo.png');
+  assert.equal(json.logo, 'https://addon.example.com/assets/logo-v1.png');
 });
 
 test('HTTP OPTIONS preflight is answered with CORS headers', async () => {
@@ -76,4 +76,12 @@ test('HTTP: /stats.json is hidden (404) without a valid STATS_KEY', async () => 
     if (previous === undefined) delete process.env.STATS_KEY;
     else process.env.STATS_KEY = previous;
   }
+});
+
+test('versioned logo is immutable and identical to the existing URL', async () => {
+  const logo = await app.request('/assets/logo-v1.png');
+  const legacy = await app.request('/logo.png');
+  assert.equal(logo.status, 200);
+  assert.match(logo.headers.get('cache-control') || '', /max-age=31536000, immutable/);
+  assert.deepEqual(await logo.arrayBuffer(), await legacy.arrayBuffer());
 });

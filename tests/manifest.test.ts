@@ -50,7 +50,7 @@ test('getManifest returns a valid Stremio v3 manifest with 4 catalogs by default
 
 test('getManifest builds an absolute logo URL from the base URL', () => {
   const manifest = getManifest(undefined, 'https://addon.example.com/');
-  assert.equal(manifest.logo, 'https://addon.example.com/logo.png');
+  assert.equal(manifest.logo, 'https://addon.example.com/assets/logo-v1.png');
 });
 
 test('getManifest with config adapts catalogs dynamically', () => {

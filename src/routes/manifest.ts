@@ -111,7 +111,7 @@ export function getManifest(configParam?: string, baseUrl?: string): Manifest {
     version: ADDON_VERSION,
     name: addonName,
     description: setupNotice + addonDesc,
-    logo: publicBase ? `${publicBase}/logo.png` : undefined,
+    logo: publicBase ? `${publicBase}/assets/logo-v1.png` : undefined,
     resources: ['catalog'],
     types: types.length > 0 ? types : ['movie', 'series'],
     behaviorHints: {

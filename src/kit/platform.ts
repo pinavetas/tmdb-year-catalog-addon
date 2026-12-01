@@ -76,10 +76,12 @@ export function createAddonApp(options: AddonAppOptions): Hono {
   app.get('/configure', configure);
   app.get('/:config/configure', configure);
 
-  app.get('/logo.png', (c) => {
+  app.on('GET', ['/logo.png', '/assets/logo-v1.png'], (c) => {
     logoPng ??= renderLogoPng(options.brand!.glyph);
     c.header('Content-Type', 'image/png');
-    c.header('Cache-Control', 'public, max-age=604800, s-maxage=604800');
+    c.header('Cache-Control', c.req.path === '/assets/logo-v1.png'
+      ? 'public, max-age=31536000, immutable'
+      : 'public, max-age=604800, s-maxage=604800');
     return c.body(new Uint8Array(logoPng));
   });
 

@@ -133,7 +133,7 @@ export class UsageCounter {
  * Ejecuta una sentencia SQL en Neon por HTTP y devuelve las filas como objetos (valores en texto).
  * El endpoint es `api.<host sin su primera etiqueta>/sql`, la misma regla que el driver oficial.
  */
-export async function neonQuery(databaseUrl: string, query: string, params: unknown[] = []): Promise<Array<Record<string, string>>> {
+export async function neonQuery(databaseUrl: string, query: string, params: unknown[] = [], timeoutMs = 10_000): Promise<Array<Record<string, string>>> {
   const url = new URL(databaseUrl);
   const endpoint = `https://${url.hostname.replace(/^[^.]+\./, 'api.')}/sql`;
   const res = await fetch(endpoint, {
@@ -145,7 +145,7 @@ export async function neonQuery(databaseUrl: string, query: string, params: unkn
       'Neon-Array-Mode': 'true'
     },
     body: JSON.stringify({ query, params }),
-    signal: AbortSignal.timeout(10_000)
+    signal: AbortSignal.timeout(timeoutMs)
   });
   const body = (await res.json().catch(() => ({}))) as { message?: string; fields?: Array<{ name: string }>; rows?: string[][] };
   if (!res.ok) throw new Error(`Neon HTTP ${res.status}: ${body.message || 'query failed'}`);
