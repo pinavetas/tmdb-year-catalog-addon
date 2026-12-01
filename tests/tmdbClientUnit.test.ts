@@ -216,3 +216,59 @@ test('TmdbClient (mock): genres missing for a media type fall back to a title se
   const searchUrl = fake.calls.find((u) => u.pathname.endsWith('/search/tv'))!;
   assert.equal(searchUrl.searchParams.get('query'), 'horror');
 });
+
+test('concurrent lookups with the same credential share one TMDB request', async () => {
+  fake = installFakeTmdb({ totalResults: 1 });
+  const client = new TmdbClient('test-key');
+  const ids = await Promise.all([client.getImdbId('movie', 1), client.getImdbId('movie', 1)]);
+  assert.deepEqual(ids, ['tt0000001', 'tt0000001']);
+  assert.equal(fake.calls.length, 1);
+});
+
+test('a cold instance reads public IDs in one batch and writes only newly resolved pairs', async (t) => {
+  fake = installFakeTmdb({ totalResults: 4, withoutImdb: new Set([4]) });
+  const upstream = globalThis.fetch;
+  const batches: unknown[][] = [];
+  const originalUrl = process.env.DATABASE_URL;
+  process.env.DATABASE_URL = 'postgres://test@ep-test.example.test/neondb';
+  t.after(() => {
+    if (originalUrl === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = originalUrl;
+  });
+  t.mock.method(globalThis, 'fetch', async (input: string, init?: RequestInit) => {
+    if (!String(input).endsWith('/sql')) return upstream(input, init);
+    const body = JSON.parse(String(init?.body));
+    batches.push(body.params);
+    return Response.json({ fields: [{ name: 'tmdb_id' }, { name: 'imdb_id' }],
+      rows: body.query.includes('SELECT tmdb_id') ? [['1', 'tt0000001'], ['2', 'tt0000002']] : [] });
+  });
+  const { metas, complete } = await new TmdbClient('private-key').getCatalogResult('movie', { skip: 0 });
+  assert.equal(complete, true);
+  assert.deepEqual(metas.map(m => m.id), ['tt0000001', 'tt0000002', 'tt0000003']);
+  assert.deepEqual(batches, [['movie', '[1,2,3,4]'], ['movie', '[{"tmdb_id":3,"imdb_id":"tt0000003"}]']]);
+  assert.equal(fake.calls.filter(url => url.pathname.endsWith('/external_ids')).length, 2);
+});
+
+test('database outages fall back to TMDB without retrying Neon on every catalog', async (t) => {
+  const saved = process.env.DATABASE_URL;
+  process.env.DATABASE_URL = 'postgres://test@ep-test.example.test/neondb';
+  t.after(() => {
+    if (saved === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = saved;
+  });
+  fake = installFakeTmdb({ totalResults: 2 });
+  const upstream = globalThis.fetch;
+  let databaseCalls = 0;
+  t.mock.method(globalThis, 'fetch', async (input: string, init?: RequestInit) => {
+    if (!String(input).endsWith('/sql')) return upstream(input, init);
+    databaseCalls++;
+    throw new Error('test outage');
+  });
+  const client = new TmdbClient('test-key');
+  for (const type of ['movie', 'series'] as const) {
+    const page = await client.getCatalogResult(type, { skip: 0 });
+    assert.equal(page.complete, true);
+    assert.deepEqual(page.metas.map(m => m.id), ['tt0000001', 'tt0000002']);
+  }
+  assert.equal(databaseCalls, 1);
+});

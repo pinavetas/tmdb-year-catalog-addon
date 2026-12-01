@@ -1,5 +1,6 @@
 import { CONFIG } from '../config.js';
 import { fetchJson, mapWithConcurrency, UpstreamError } from '../kit/upstream.js';
+import { SharedImdbIds } from './sharedImdbIds.js';
 import { cacheService, type CatalogBlock } from './cacheService.js';
 import { SEARCH_GENRES, type ParsedFilters } from './queryParser.js';
 import type { MetaPreview } from '../types/stremio.js';
@@ -89,6 +90,8 @@ export const TMDB_GENRES: Record<number, { en: string; es: string }> = {
 
 export class TmdbClient {
   private baseUrl = 'https://api.themoviedb.org/3';
+  private readonly sharedIds = new SharedImdbIds();
+  private readonly pendingIds = new Map<string, Promise<string | null>>();
   private defaultApiKey: string;
 
   constructor(apiKey?: string) {
@@ -213,6 +216,7 @@ export class TmdbClient {
 
     // Resolve IMDb IDs with bounded concurrency (respects TMDB rate limits)
     let complete = true;
+    const unresolved = await this.sharedIds.loadMissing(type, items.map(item => item.id));
     const imdbIds = await mapWithConcurrency(items, CONFIG.TMDB_CONCURRENCY, async (item) => {
       try {
         return await this.lookupImdbId(type, item.id, apiKey);
@@ -222,6 +226,8 @@ export class TmdbClient {
         return null;
       }
     });
+
+    await this.sharedIds.saveResolved(type, unresolved);
 
     // Only titles with valid IMDb IDs ('tt...') are returned so stream addons
     // (Torrentio, Comet, etc.) and player metadata providers can resolve streams.
@@ -331,6 +337,16 @@ export class TmdbClient {
     const cached = cacheService.getImdbId(type, tmdbId);
     if (cached) return cached;
 
+    // A rejected credential must never break another installation's concurrent lookup.
+    const key = JSON.stringify([type, tmdbId, apiKey]);
+    const pending = this.pendingIds.get(key);
+    if (pending) return pending;
+    const request = this.fetchImdbId(type, tmdbId, apiKey).finally(() => this.pendingIds.delete(key));
+    this.pendingIds.set(key, request);
+    return request;
+  }
+
+  private async fetchImdbId(type: MediaType, tmdbId: number, apiKey: string): Promise<string | null> {
     const path = type === 'movie' ? `/movie/${tmdbId}/external_ids` : `/tv/${tmdbId}/external_ids`;
     const data = await this.getJson<TmdbExternalIds>(path, new URLSearchParams(), apiKey);
     if (data.imdb_id && /^tt\d+$/.test(data.imdb_id)) {

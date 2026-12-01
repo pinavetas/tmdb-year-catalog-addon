@@ -1,11 +1,39 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "npm run verify",
+  "buildCommand": "npm run verify && npx --no-install tsx scripts/build-assets.ts public",
   "outputDirectory": "public",
   "rewrites": [
     {
-      "source": "/((?!_vercel/).*)",
+      "source": "/((?!_vercel/|assets/logo-v1\\.png$|logo\\.png$).*)",
       "destination": "/api"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/assets/logo-v1.png",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        },
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        }
+      ]
+    },
+    {
+      "source": "/logo.png",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=604800"
+        },
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        }
+      ]
     }
   ]
 }

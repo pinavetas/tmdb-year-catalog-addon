@@ -65,7 +65,7 @@ function setupCard(c: Context, spec: CatalogSpec, filters: ParsedFilters, name: 
       id: `tmdbyc_setup_${spec.type}`,
       type: spec.type,
       name,
-      poster: `${getBaseUrl(c).replace(/\/+$/, '')}/logo.png`,
+      poster: `${getBaseUrl(c).replace(/\/+$/, '')}/assets/logo-v1.png`,
       posterShape: 'square',
       description
     }

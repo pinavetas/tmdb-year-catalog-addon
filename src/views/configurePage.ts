@@ -1,3 +1,5 @@
+import { LOGO_PNG_BASE64 } from '../assets/logo.js';
+
 /**
  * Configuration web page (`/configure` and `/:config/configure`).
  * Full bilingual support (English and Spanish).
@@ -9,7 +11,7 @@ export const CONFIGURE_HTML = /* html */ `<!DOCTYPE html>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex">
   <title id="docTitle">Configure TMDB Catalog (Year, Country & Rating)</title>
-  <link rel="icon" type="image/png" href="/logo.png">
+  <link rel="icon" type="image/png" href="data:image/png;base64,${LOGO_PNG_BASE64}">
   <style>
     :root {
       --bg: #0b0f19;
@@ -382,7 +384,7 @@ export const CONFIGURE_HTML = /* html */ `<!DOCTYPE html>
     </div>
 
     <div class="header">
-      <img src="/logo.png" alt="" width="72" height="72">
+      <img src="data:image/png;base64,${LOGO_PNG_BASE64}" alt="" width="72" height="72">
       <h1 id="titleText">TMDB Catalog: Year, Country & Rating</h1>
       <p id="subtitleText" class="subtitle">Customize your catalogs, language and rating filters before installing the addon.</p>
     </div>

@@ -68,7 +68,7 @@ This project is built for zero-config deployment on Vercel using Hono. `src/app.
    | `DEFAULT_MIN_VOTES_MOVIE` | ❌ | Minimum votes threshold for movies. | `200` |
    | `DEFAULT_MIN_VOTES_SERIES` | ❌ | Minimum votes threshold for series. | `50` |
    | `TMDB_LANGUAGE` | ❌ | Default metadata language. | `en-US` |
-   | `DATABASE_URL` | ❌ | Postgres (e.g. Neon) for anonymous usage statistics. Disabled if unset. | None |
+   | `DATABASE_URL` | ❌ | Neon for anonymous usage statistics and batched public TMDB/IMDb ID caching. Apply `scripts/sql/imdb-cache.sql` once to enable the shared cache. Without a database the addon uses its in-memory cache. | None |
    | `USAGE_SALT` | ❌ | Secret (≥16 chars) used to hash users for statistics. Required with `DATABASE_URL`. | None |
    | `STATS_KEY` | ❌ | Access key for `GET /stats.json?key=…` (≥16 chars). | None |
    | `LOG_REQUESTS` | ❌ | `1` logs one line per request (config segment redacted). | Off |
