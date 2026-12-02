@@ -9,3 +9,9 @@ import { getBaseUrl as kitGetBaseUrl } from '../kit/http.js';
 export function getBaseUrl(c: Context): string {
   return kitGetBaseUrl(c, CONFIG.PUBLIC_URL);
 }
+
+export function getLogoUrl(baseUrl: string): string {
+  return baseUrl === 'https://tmdb-year-catalog-addon.vercel.app'
+    ? 'https://pina-addon-assets.xtevl.workers.dev/tmdb/logo-v1.png'
+    : `${baseUrl}/assets/logo-v1.png`;
+}

@@ -5,7 +5,7 @@ import { QueryParser, type ParsedFilters } from '../services/queryParser.js';
 import { decodeConfig, type AddonUserConfig } from '../types/config.js';
 import type { CatalogResponse, MetaPreview } from '../types/stremio.js';
 import { CATALOG_SPECS, type CatalogSpec } from './manifest.js';
-import { getBaseUrl } from '../utils/baseUrl.js';
+import { getBaseUrl, getLogoUrl } from '../utils/baseUrl.js';
 import { getUsageCounter } from '../kit/usage.js';
 
 /**
@@ -65,7 +65,7 @@ function setupCard(c: Context, spec: CatalogSpec, filters: ParsedFilters, name: 
       id: `tmdbyc_setup_${spec.type}`,
       type: spec.type,
       name,
-      poster: `${getBaseUrl(c).replace(/\/+$/, '')}/assets/logo-v1.png`,
+      poster: getLogoUrl(getBaseUrl(c).replace(/\/+$/, '')),
       posterShape: 'square',
       description
     }

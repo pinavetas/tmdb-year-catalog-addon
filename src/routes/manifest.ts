@@ -1,4 +1,5 @@
 import { CONFIG, buildYearOptions } from '../config.js';
+import { getLogoUrl } from '../utils/baseUrl.js';
 import { decodeConfig } from '../types/config.js';
 import type { CatalogDefinition, CatalogExtra, ContentType, Manifest } from '../types/stremio.js';
 
@@ -120,7 +121,7 @@ export function getManifest(configParam?: string, baseUrl?: string): Manifest {
     version: ADDON_VERSION,
     name: addonName,
     description: setupNotice + addonDesc,
-    logo: publicBase ? `${publicBase}/assets/logo-v1.png` : undefined,
+    logo: publicBase ? getLogoUrl(publicBase) : undefined,
     resources: ['catalog'],
     types: types.length > 0 ? types : ['movie', 'series'],
     behaviorHints: {
