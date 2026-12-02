@@ -1,4 +1,6 @@
 export interface ParsedFilters {
+  /** TMDB's weekly ranking, selected by the catalog route. */
+  trending?: true;
   voteAverageGte?: number;
   year?: number;
   yearGte?: number;

@@ -161,10 +161,15 @@ export class TmdbClient {
     const rpdbKey = userConfig?.rpdbKey?.trim();
     const { skip, ...queryFilters } = filters;
     const queryKey = `${type}:${JSON.stringify(queryFilters)}:${minVotes}:${tmdbLang}:${rpdbKey || ''}`;
-    const fetchPage = (page: number) =>
-      filters.searchTitle
-        ? this.searchPage(type, filters, page, apiKey, tmdbLang)
-        : this.discoverPage(type, filters, page, minVotes, apiKey, tmdbLang);
+    const fetchPage = (page: number) => {
+      if (filters.trending) {
+        const path = `/trending/${type === 'movie' ? 'movie' : 'tv'}/week`;
+        const params = new URLSearchParams({ language: tmdbLang, page: String(page) });
+        return this.getJson<TmdbDiscoverResponse<TmdbItem>>(path, params, apiKey);
+      }
+      if (filters.searchTitle) return this.searchPage(type, filters, page, apiKey, tmdbLang);
+      return this.discoverPage(type, filters, page, minVotes, apiKey, tmdbLang);
+    };
     const minRating = filters.searchTitle ? filters.voteAverageGte : undefined;
 
     // Stremio counts titles already delivered. A TMDB block can shrink after filtering
@@ -206,9 +211,13 @@ export class TmdbClient {
 
     const seen = new Set<number>();
     const items: TmdbItem[] = [];
+    let expectedPage = firstPage;
     for (const page of [first, ...rest]) {
+      // Some TMDB lists can repeat page 1 when the page parameter is ignored.
+      if (page.page !== expectedPage) break;
+      expectedPage++;
       for (const item of page.results || []) {
-        if (seen.has(item.id)) continue;
+        if (item.adult || seen.has(item.id)) continue;
         seen.add(item.id);
         if (minRating === undefined || item.vote_average >= minRating) items.push(item);
       }
@@ -237,7 +246,7 @@ export class TmdbClient {
       if (imdbId) metas.push(this.toMetaPreview(type, item, imdbId, userLang, rpdbKey));
     });
 
-    return { block: { metas, hasMore: lastPage < totalPages }, complete };
+    return { block: { metas, hasMore: expectedPage === lastPage + 1 && lastPage < totalPages }, complete };
   }
 
   /** Page of /discover/movie or /discover/tv */

@@ -14,6 +14,8 @@ export interface AddonUserConfig {
   minVotesSeries?: number;
   enableMovies?: boolean;
   enableSeries?: boolean;
+  enableTrendingMovies?: boolean;
+  enableTrendingSeries?: boolean;
   /** Smart natural language search catalogs ("2023 8+", "dune 2024") */
   enableSearch?: boolean;
 }
@@ -28,6 +30,8 @@ export const DEFAULT_USER_CONFIG: Readonly<AddonUserConfig> = Object.freeze({
   minRating: 7.0,
   enableMovies: true,
   enableSeries: true,
+  enableTrendingMovies: false,
+  enableTrendingSeries: false,
   enableSearch: true
 });
 
@@ -106,6 +110,8 @@ export function decodeConfig(configStr?: string): AddonUserConfig {
 
     config.enableMovies = readBoolean(raw.enableMovies, defaults.enableMovies!);
     config.enableSeries = readBoolean(raw.enableSeries, defaults.enableSeries!);
+    config.enableTrendingMovies = readBoolean(raw.enableTrendingMovies, false);
+    config.enableTrendingSeries = readBoolean(raw.enableTrendingSeries, false);
     config.enableSearch = readBoolean(raw.enableSearch, defaults.enableSearch!);
 
     return config;

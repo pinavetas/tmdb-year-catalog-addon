@@ -3,10 +3,10 @@ import { decodeConfig } from '../types/config.js';
 import type { CatalogDefinition, CatalogExtra, ContentType, Manifest } from '../types/stremio.js';
 
 /** Semantic version. Stremio uses this to detect manifest updates. */
-export const ADDON_VERSION = '1.1.0';
+export const ADDON_VERSION = '1.2.0';
 export const ADDON_ID = 'community.tmdb-year-catalog';
 
-export type CatalogKind = 'top_catalog' | 'search';
+export type CatalogKind = 'top_catalog' | 'search' | 'trending';
 
 export interface CatalogSpec {
   id: string;
@@ -18,6 +18,8 @@ export interface CatalogSpec {
 export const CATALOG_SPECS: Record<string, CatalogSpec> = {
   tmdb_movies: { id: 'tmdb_movies', type: 'movie', kind: 'top_catalog' },
   tmdb_series: { id: 'tmdb_series', type: 'series', kind: 'top_catalog' },
+  tmdb_trending_movies: { id: 'tmdb_trending_movies', type: 'movie', kind: 'trending' },
+  tmdb_trending_series: { id: 'tmdb_trending_series', type: 'series', kind: 'trending' },
   tmdb_search_movies: { id: 'tmdb_search_movies', type: 'movie', kind: 'search' },
   tmdb_search_series: { id: 'tmdb_search_series', type: 'series', kind: 'search' },
   // Backward compatibility aliases for existing installs
@@ -80,12 +82,19 @@ export function getManifest(configParam?: string, baseUrl?: string): Manifest {
     );
   }
 
+  if (config.enableTrendingMovies) {
+    catalogs.push({ id: 'tmdb_trending_movies', type: 'movie', name: isEs ? 'Películas en tendencia' : 'Trending Movies', extra: [SKIP] });
+  }
+  if (config.enableTrendingSeries) {
+    catalogs.push({ id: 'tmdb_trending_series', type: 'series', name: isEs ? 'Series en tendencia' : 'Trending Series', extra: [SKIP] });
+  }
+
   // Búsqueda inteligente: solo para los tipos de contenido activados
   if (config.enableSearch !== false) {
-    if (config.enableMovies !== false) {
+    if (config.enableMovies !== false || config.enableTrendingMovies) {
       catalogs.push(searchCatalog('tmdb_search_movies', 'movie', searchMoviesName));
     }
-    if (config.enableSeries !== false) {
+    if (config.enableSeries !== false || config.enableTrendingSeries) {
       catalogs.push(searchCatalog('tmdb_search_series', 'series', searchSeriesName));
     }
   }

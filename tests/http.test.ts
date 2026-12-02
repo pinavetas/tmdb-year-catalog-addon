@@ -1,7 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { app } from '../src/app.js';
-import type { Manifest } from '../src/types/stremio.js';
+import type { Manifest, CatalogResponse } from '../src/types/stremio.js';
+import { encodeConfig } from '../src/types/config.js';
+import { installFakeTmdb } from './helpers.js';
+
+test('weekly trending routes preserve TMDB order, locale and visible offsets', async (t) => {
+  const fake = installFakeTmdb({ totalResults: 102, withoutImdb: new Set([2]) });
+  t.after(fake.restore);
+  const config = encodeConfig({
+    enableTrendingMovies: true, enableTrendingSeries: true, language: 'es',
+    tmdbApiKey: 'fakekey1234567890', minRating: 10, regions: ['spain']
+  });
+  for (const [type, id, tmdbType] of [['movie', 'tmdb_trending_movies', 'movie'], ['series', 'tmdb_trending_series', 'tv']]) {
+    const path = `/${config}/catalog/${type}/${id}`;
+    const first = await (await app.request(path + '.json')).json() as CatalogResponse;
+    assert.deepEqual(first.metas.slice(0, 2).map(m => m.id), ['tt0000001', 'tt0000003']);
+    assert.ok(first.metas.every(m => m.type === type));
+    const next = await (await app.request(`${path}/skip=${first.metas.length}.json`)).json() as CatalogResponse;
+    assert.deepEqual(next.metas.map(m => m.id), ['tt0000101', 'tt0000102']);
+    const pages = fake.calls.filter(u => u.pathname === `/3/trending/${tmdbType}/week`);
+    assert.deepEqual(pages.map(u => u.searchParams.get('page')), ['1', '2', '3', '4', '5', '6']);
+    assert.ok(pages.every(u => u.searchParams.get('language') === 'es-ES'));
+  }
+});
 
 test('HTTP GET /manifest.json returns 200 with CORS and valid JSON', async () => {
   const res = await app.request('/manifest.json');

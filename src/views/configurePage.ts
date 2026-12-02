@@ -510,6 +510,14 @@ export const CONFIGURE_HTML = /* html */ `<!DOCTYPE html>
             <span id="label_enableSeries">Top Series (with Year / Decade selector)</span>
           </label>
           <label class="checkbox-item">
+            <input type="checkbox" id="enableTrendingMovies">
+            <span id="label_enableTrendingMovies">Trending Movies (this week on TMDB)</span>
+          </label>
+          <label class="checkbox-item">
+            <input type="checkbox" id="enableTrendingSeries">
+            <span id="label_enableTrendingSeries">Trending Series (this week on TMDB)</span>
+          </label>
+          <label class="checkbox-item">
             <input type="checkbox" id="enableSearch" checked>
             <span id="label_enableSearch">Smart search in search bar ("2023 8+", "dune 2024")</span>
           </label>
@@ -555,7 +563,7 @@ export const CONFIGURE_HTML = /* html */ `<!DOCTYPE html>
     (function () {
       var $ = function (id) { return document.getElementById(id); };
       var REGION_KEYS = ['europe', 'spain', 'us', 'latam', 'asia'];
-      var CONTENT_KEYS = ['enableMovies', 'enableSeries', 'enableSearch'];
+      var CONTENT_KEYS = ['enableMovies', 'enableSeries', 'enableTrendingMovies', 'enableTrendingSeries', 'enableSearch'];
       var TMDB_KEY_PATTERN = /^[A-Za-z0-9_.-]{16,1024}$/;
 
       var I18N = {
@@ -601,6 +609,8 @@ export const CONFIGURE_HTML = /* html */ `<!DOCTYPE html>
           sec5_title: '6. Catalogs in Stremio',
           label_enableMovies: 'Top Movies (with Year / Decade selector)',
           label_enableSeries: 'Top Series (with Year / Decade selector)',
+          label_enableTrendingMovies: 'Trending Movies (this week on TMDB)',
+          label_enableTrendingSeries: 'Trending Series (this week on TMDB)',
           label_enableSearch: 'Smart search in search bar ("2023 8+", "dune 2024")',
           installStremioBtn: '🚀 Install in Stremio',
           installWebBtn: '🌐 Install in Stremio Web',
@@ -609,7 +619,7 @@ export const CONFIGURE_HTML = /* html */ `<!DOCTYPE html>
           copyPrompt: 'Copy the manifest URL:',
           warn_no_key: '⚠️ Enter your TMDB key to generate the install link.',
           warn_invalid_key: '⚠️ Invalid TMDB key (must be at least 16 alphanumeric characters without spaces).',
-          warn_no_catalogs: '⚠️ Enable at least Movies or Series to install the addon.',
+          warn_no_catalogs: '⚠️ Select at least one Top or Trending catalog to install the addon.',
           support_title: 'Support the Addon',
           support_subtitle: 'Help cover server & API maintenance costs to keep catalogs fast and 100% free.',
           support_kofi_btn: '☕ Buy me a coffee',
@@ -658,6 +668,8 @@ export const CONFIGURE_HTML = /* html */ `<!DOCTYPE html>
           sec5_title: '6. Catálogos en Stremio',
           label_enableMovies: 'Mejores Películas (con selector de Año / Época)',
           label_enableSeries: 'Mejores Series (con selector de Año / Época)',
+          label_enableTrendingMovies: 'Películas en tendencia (esta semana en TMDB)',
+          label_enableTrendingSeries: 'Series en tendencia (esta semana en TMDB)',
           label_enableSearch: 'Búsqueda inteligente en la barra de búsqueda («2023 8+», «dune 2024»)',
           installStremioBtn: '🚀 Instalar en Stremio',
           installWebBtn: '🌐 Instalar en Stremio Web',
@@ -666,7 +678,7 @@ export const CONFIGURE_HTML = /* html */ `<!DOCTYPE html>
           copyPrompt: 'Copia la URL del manifiesto:',
           warn_no_key: '⚠️ Introduce tu clave de TMDB para generar el enlace de instalación.',
           warn_invalid_key: '⚠️ La clave de TMDB no es válida (debe tener al menos 16 caracteres alfanuméricos sin espacios).',
-          warn_no_catalogs: '⚠️ Activa al menos Películas o Series para instalar el addon.',
+          warn_no_catalogs: '⚠️ Selecciona al menos un catálogo por año o de tendencias para instalar el complemento.',
           support_title: 'Apoya el Addon',
           support_subtitle: 'Ayuda a cubrir los costes de servidor para mantener los catálogos rápidos y 100% gratuitos.',
           support_kofi_btn: '☕ Invítame a un café',
@@ -726,9 +738,9 @@ export const CONFIGURE_HTML = /* html */ `<!DOCTYPE html>
         $('sec4_label_series').textContent = t.sec4_label_series;
 
         $('sec5_title').textContent = t.sec5_title;
-        $('label_enableMovies').textContent = t.label_enableMovies;
-        $('label_enableSeries').textContent = t.label_enableSeries;
-        $('label_enableSearch').textContent = t.label_enableSearch;
+        CONTENT_KEYS.forEach(function (id) {
+          $('label_' + id).textContent = t['label_' + id];
+        });
 
         $('installStremioBtn').textContent = t.installStremioBtn;
         $('installWebBtn').textContent = t.installWebBtn;
@@ -875,7 +887,7 @@ export const CONFIGURE_HTML = /* html */ `<!DOCTYPE html>
 
         CONTENT_KEYS.forEach(function (id) { config[id] = $(id).checked; });
 
-        var catalogsEnabled = config.enableMovies || config.enableSeries;
+        var catalogsEnabled = config.enableMovies || config.enableSeries || config.enableTrendingMovies || config.enableTrendingSeries;
         var canInstall = keyValid && catalogsEnabled;
 
         var manifestUrl = origin + '/' + toBase64Url(JSON.stringify(config)) + '/manifest.json';

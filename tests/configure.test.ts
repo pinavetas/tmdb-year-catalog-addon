@@ -20,6 +20,8 @@ test('Configure Route: GET /configure returns HTML with inputs', async () => {
   assert.ok(html.includes('id="region_europe"'));
   assert.ok(html.includes('id="minVotesMovie"'));
   assert.ok(html.includes('id="enableSearch"'));
+  assert.ok(html.includes('id="enableTrendingMovies"'));
+  assert.ok(html.includes('id="enableTrendingSeries"'));
   assert.ok(html.includes('id="installStremioBtn"'));
   assert.ok(html.includes('id="installWebBtn"'));
 });
@@ -42,6 +44,8 @@ test('Config serialization: encodeConfig and decodeConfig roundtrip', () => {
     minVotesSeries: 80,
     enableMovies: true,
     enableSeries: false,
+    enableTrendingMovies: false,
+    enableTrendingSeries: true,
     enableSearch: false
   };
 

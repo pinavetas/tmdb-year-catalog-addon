@@ -19,6 +19,14 @@ function discoverPages(calls: URL[], suffix: string): number[] {
     .sort((a, b) => a - b);
 }
 
+test('weekly trends end when TMDB keeps returning the first page', async () => {
+  fake = installFakeTmdb({ totalResults: 200, ignoreTrendingPage: true });
+  const client = new TmdbClient('fakekey1234567890');
+  const first = await client.getCatalog('movie', { skip: 0, trending: true });
+  assert.equal(first.length, 20);
+  assert.deepEqual(await client.getCatalog('movie', { skip: first.length, trending: true }), []);
+});
+
 test('TmdbClient (mock): returns a 100-item block from 5 TMDB pages with IMDb IDs', async () => {
   fake = installFakeTmdb({ totalResults: 300 });
   const client = new TmdbClient('fakekey1234567890');

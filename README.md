@@ -14,6 +14,7 @@
 
 * **🎬 Clean Native UI:** Seamlessly integrates into Stremio's Discover dropdowns without intrusive emojis or icons (`Top Movies` / `Top Series`).
 * **🌐 Bilingual Support (English & Spanish):** Toggle between English and Spanish in `/configure`. Queries TMDB for localized titles, overviews, and release dates.
+* **Weekly trends.** In **Catalogs in Stremio**, select **Trending Movies**, **Trending Series**, or both and install the generated configuration. Each row follows TMDB’s worldwide weekly ranking independently of the year, region, rating and vote filters.
 * **📅 Explore by Year & Decade:** Dynamic dropdown with individual years (from current year down to 2020) and grouped eras (`2015 - 2019`, `2010 - 2014`, `2000s`, `90s`, `80s`, `70s`, `Classics (<1970)`).
 * **🌍 Production Regions:** Filter by 🇪🇺 Europe, 🇪🇸 Spain, 🇺🇸 United States / Hollywood, 🌎 Latin America, 🌏 Asia, or worldwide.
 * **⭐ TMDB Score Threshold:** Set your minimum rating cutoff (`7.0+ Good`, `7.5+`, `8.0+ Great`, `8.5+ Masterpieces`, or any score). Cards display release year and score cleanly (e.g. `2024 · TMDB 8.2`).

@@ -53,6 +53,15 @@ test('getManifest builds an absolute logo URL from the base URL', () => {
   assert.equal(manifest.logo, 'https://addon.example.com/assets/logo-v1.png');
 });
 
+test('weekly trending rows can each be installed on their own', () => {
+  const topDisabled = { enableMovies: false, enableSeries: false, enableSearch: false };
+  const movies = getManifest(encodeConfig({ ...topDisabled, enableTrendingMovies: true }));
+  const series = getManifest(encodeConfig({ ...topDisabled, enableTrendingSeries: true, language: 'es' }));
+  const extra = [{ name: 'skip', isRequired: false }];
+  assert.deepEqual(movies.catalogs, [{ id: 'tmdb_trending_movies', type: 'movie', name: 'Trending Movies', extra }]);
+  assert.deepEqual(series.catalogs, [{ id: 'tmdb_trending_series', type: 'series', name: 'Series en tendencia', extra }]);
+});
+
 test('getManifest with config adapts catalogs dynamically', () => {
   const configStr = encodeConfig({
     enableMovies: true,

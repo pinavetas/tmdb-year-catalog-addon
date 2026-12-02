@@ -4,6 +4,7 @@
 export interface FakeTmdbOptions {
   /** Total results count for discover/search (paginated 20 per page) */
   totalResults?: number;
+  ignoreTrendingPage?: boolean;
   /** TMDB IDs without IMDb ID */
   withoutImdb?: Set<number>;
   /** TMDB IDs whose external_ids returns error */
@@ -34,12 +35,12 @@ export function installFakeTmdb(options: FakeTmdbOptions = {}): FakeTmdb {
       return Response.json({ id, imdb_id: imdb });
     }
 
-    if (/\/3\/(discover|search)\/(movie|tv)$/.test(url.pathname)) {
+    if (/\/3\/(discover|search)\/(movie|tv)$/.test(url.pathname) || /\/3\/trending\/(movie|tv)\/week$/.test(url.pathname)) {
       if (options.listStatus && options.listStatus !== 200) {
         return new Response('{"status_message":"error"}', { status: options.listStatus });
       }
-      const isMovie = url.pathname.endsWith('/movie');
-      const page = Number(url.searchParams.get('page') || '1');
+      const isMovie = url.pathname.split('/').includes('movie');
+      const page = options.ignoreTrendingPage && url.pathname.includes('/trending/') ? 1 : Number(url.searchParams.get('page') || '1');
       const totalPages = Math.ceil(total / 20);
       const start = (page - 1) * 20;
       const count = Math.max(0, Math.min(20, total - start));

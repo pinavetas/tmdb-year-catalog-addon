@@ -126,7 +126,8 @@ export async function handleCatalog(c: Context): Promise<Response> {
     return emptyResponse(c, CONFIG.HTTP_CACHE_CATALOG_CDN_S);
   }
 
-  const filters = QueryParser.parseExtra(getRawExtra(c));
+  const parsed = QueryParser.parseExtra(getRawExtra(c));
+  const filters: ParsedFilters = spec.kind === 'trending' ? { skip: parsed.skip, trending: true } : parsed;
   const userConfig = decodeConfig(c.req.param('config'));
 
   if (!userConfig.tmdbApiKey && !tmdbClient.hasApiKey()) {

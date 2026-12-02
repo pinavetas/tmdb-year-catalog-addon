@@ -3,6 +3,7 @@
  */
 
 export interface TmdbMovieItem {
+  adult?: boolean;
   id: number;
   title: string;
   original_title: string;
@@ -17,6 +18,7 @@ export interface TmdbMovieItem {
 }
 
 export interface TmdbTvItem {
+  adult?: boolean;
   id: number;
   name: string;
   original_name: string;
