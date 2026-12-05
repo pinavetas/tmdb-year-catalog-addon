@@ -9,6 +9,7 @@ import type { TmdbDiscoverResponse, TmdbExternalIds, TmdbMovieItem, TmdbTvItem }
 
 type TmdbItem = TmdbMovieItem | TmdbTvItem;
 type MediaType = 'movie' | 'series';
+type ResolvedCatalogBlock = { block: CatalogBlock; complete: boolean };
 
 /** Tiempo máximo de espera por request a TMDB (ms) */
 const FETCH_TIMEOUT_MS = 8000;
@@ -91,6 +92,7 @@ export const TMDB_GENRES: Record<number, { en: string; es: string }> = {
 export class TmdbClient {
   private baseUrl = 'https://api.themoviedb.org/3';
   private readonly sharedIds = new SharedImdbIds();
+  private readonly pendingBlocks = new Map<string, Promise<ResolvedCatalogBlock>>();
   private readonly pendingIds = new Map<string, Promise<string | null>>();
   private defaultApiKey: string;
 
@@ -181,10 +183,20 @@ export class TmdbClient {
       const cacheKey = `${queryKey}:${firstPage}`;
       let block = cacheService.getCatalog(cacheKey);
       if (!block) {
-        const resolved = await this.resolveCatalogBlock(type, firstPage, fetchPage, apiKey, userLang, rpdbKey, minRating);
+        const pendingKey = JSON.stringify([apiKey, cacheKey]);
+        let pending = this.pendingBlocks.get(pendingKey);
+        if (!pending) {
+          pending = this.resolveCatalogBlock(type, firstPage, fetchPage, apiKey, userLang, rpdbKey, minRating)
+            .then((resolved) => {
+              if (resolved.complete) cacheService.setCatalog(cacheKey, resolved.block);
+              return resolved;
+            })
+            .finally(() => this.pendingBlocks.delete(pendingKey));
+          this.pendingBlocks.set(pendingKey, pending);
+        }
+        const resolved = await pending;
         block = resolved.block;
-        if (resolved.complete) cacheService.setCatalog(cacheKey, block);
-        else complete = false;
+        if (!resolved.complete) complete = false;
       }
       if (remaining < block.metas.length) return { metas: block.metas.slice(remaining), complete };
       if (!block.hasMore) break;
@@ -201,7 +213,7 @@ export class TmdbClient {
     userLang: NonNullable<AddonUserConfig['language']>,
     rpdbKey: string | undefined,
     minRating: number | undefined,
-  ): Promise<{ block: CatalogBlock; complete: boolean }> {
+  ): Promise<ResolvedCatalogBlock> {
     const first = await fetchPage(firstPage);
     const totalPages = Math.min(first.total_pages || 0, TMDB_MAX_PAGE);
     const lastPage = Math.min(totalPages, firstPage + CONFIG.CATALOG_PAGE_SIZE / TMDB_PAGE_SIZE - 1);
@@ -344,7 +356,7 @@ export class TmdbClient {
   /** Same as getImdbId but propagates TMDB errors. */
   private async lookupImdbId(type: MediaType, tmdbId: number, apiKey: string): Promise<string | null> {
     const cached = cacheService.getImdbId(type, tmdbId);
-    if (cached) return cached;
+    if (cached !== undefined) return cached || null;
 
     // A rejected credential must never break another installation's concurrent lookup.
     const key = JSON.stringify([type, tmdbId, apiKey]);
@@ -362,6 +374,7 @@ export class TmdbClient {
       cacheService.setImdbId(type, tmdbId, data.imdb_id);
       return data.imdb_id;
     }
+    if (data.imdb_id === null) cacheService.setMissingImdbId(type, tmdbId);
     return null;
   }
 

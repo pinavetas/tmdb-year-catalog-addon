@@ -24,6 +24,11 @@ export class CacheService {
     updateAgeOnGet: true
   });
 
+  private missingIdCache = new LRUCache<string, false>({
+    max: 5000,
+    ttl: 30 * 60 * 1000
+  });
+
   // Catalog methods
   getCatalog(key: string): CatalogBlock | undefined {
     return this.catalogCache.get(key);
@@ -33,19 +38,27 @@ export class CacheService {
     this.catalogCache.set(key, data);
   }
 
-  // ID mapping methods
-  getImdbId(type: 'movie' | 'series', tmdbId: number): string | undefined {
-    return this.idMappingCache.get(`${type}:${tmdbId}`);
+  // False means TMDB confirmed the title has no IMDb ID. Undefined means it was not cached.
+  getImdbId(type: 'movie' | 'series', tmdbId: number): string | false | undefined {
+    const key = `${type}:${tmdbId}`;
+    return this.idMappingCache.get(key) ?? this.missingIdCache.get(key);
   }
 
   setImdbId(type: 'movie' | 'series', tmdbId: number, imdbId: string): void {
-    this.idMappingCache.set(`${type}:${tmdbId}`, imdbId);
+    const key = `${type}:${tmdbId}`;
+    this.idMappingCache.set(key, imdbId);
+    this.missingIdCache.delete(key);
+  }
+
+  setMissingImdbId(type: 'movie' | 'series', tmdbId: number): void {
+    this.missingIdCache.set(`${type}:${tmdbId}`, false);
   }
 
   // Stats and flush
   clearAll(): void {
     this.catalogCache.clear();
     this.idMappingCache.clear();
+    this.missingIdCache.clear();
   }
 
   getStats(): { catalogSize: number; idMapSize: number } {

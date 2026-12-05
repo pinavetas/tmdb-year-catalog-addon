@@ -233,6 +233,53 @@ test('concurrent lookups with the same credential share one TMDB request', async
   assert.equal(fake.calls.length, 1);
 });
 
+test('simultaneous catalog requests share a block and apply their own visible offsets', async () => {
+  fake = installFakeTmdb({ totalResults: 100, withoutImdb: new Set([1]) });
+  const client = new TmdbClient('test-key');
+  const [first, next] = await Promise.all([
+    client.getCatalog('movie', { skip: 0 }),
+    client.getCatalog('movie', { skip: 2 })
+  ]);
+  assert.equal(first.length, 99);
+  assert.equal(next[0].id, 'tt0000004');
+  assert.deepEqual(next, first.slice(2));
+  assert.equal(fake.calls.length, 105);
+});
+
+test('a concurrent request with a rejected credential cannot borrow a pending catalog', async (t) => {
+  fake = installFakeTmdb({ totalResults: 1 });
+  const upstream = globalThis.fetch;
+  t.mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
+    if (new URL(url).searchParams.get('api_key') === 'rejected-key') return new Response(null, { status: 401 });
+    return upstream(url, init);
+  });
+  const client = new TmdbClient('test-key');
+  const [valid, rejected] = await Promise.allSettled([
+    client.getCatalog('movie', { skip: 0 }),
+    client.getCatalog('movie', { skip: 0 }, { tmdbApiKey: 'rejected-key' })
+  ]);
+  assert.equal(valid.status, 'fulfilled');
+  assert.equal(rejected.status, 'rejected');
+  assert.equal(rejected.reason.status, 401);
+});
+
+test('overlapping catalogs reuse a confirmed missing IMDb ID and retry a failed lookup', async () => {
+  const failingExternalIds = new Set([2]);
+  fake = installFakeTmdb({ totalResults: 3, withoutImdb: new Set([1]), failingExternalIds });
+  const client = new TmdbClient('test-key');
+  const first = await client.getCatalogResult('movie', { skip: 0, year: 2023 });
+  assert.equal(first.complete, false);
+  assert.deepEqual(first.metas.map((item) => item.id), ['tt0000003']);
+
+  failingExternalIds.clear();
+  fake.calls.length = 0;
+  const second = await client.getCatalogResult('movie', { skip: 0, year: 2024 });
+  assert.equal(second.complete, true);
+  assert.deepEqual(second.metas.map((item) => item.id), ['tt0000002', 'tt0000003']);
+  assert.deepEqual(fake.calls.filter((url) => url.pathname.endsWith('/external_ids')).map((url) => url.pathname),
+    ['/3/movie/2/external_ids']);
+});
+
 test('a cold instance reads public IDs in one batch and writes only newly resolved pairs', async (t) => {
   fake = installFakeTmdb({ totalResults: 4, withoutImdb: new Set([4]) });
   const upstream = globalThis.fetch;

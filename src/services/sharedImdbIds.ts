@@ -22,14 +22,14 @@ export class SharedImdbIds {
 
   async loadMissing(type: MediaType, ids: number[]): Promise<number[]> {
     if (!this.databaseUrl || Date.now() < this.retryAfter) return [];
-    const missing = ids.filter(id => !cacheService.getImdbId(type, id));
+    const missing = ids.filter(id => cacheService.getImdbId(type, id) === undefined);
     if (!missing.length) return [];
     const rows = await this.query(
       `SELECT tmdb_id, imdb_id FROM tmdb_imdb_cache WHERE media_type = $1
        AND tmdb_id IN (SELECT value::int FROM jsonb_array_elements_text($2::jsonb))
        AND refreshed_at > now() - interval '7 days'`, [type, JSON.stringify(missing)]);
     for (const row of rows) cacheService.setImdbId(type, Number(row.tmdb_id), row.imdb_id);
-    return missing.filter(id => !cacheService.getImdbId(type, id));
+    return missing.filter(id => cacheService.getImdbId(type, id) === undefined);
   }
 
   async saveResolved(type: MediaType, ids: number[]): Promise<void> {
