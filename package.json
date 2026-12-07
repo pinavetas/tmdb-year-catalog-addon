@@ -1,7 +1,7 @@
 {
   "name": "tmdb-year-catalog-addon",
   "version": "1.2.0",
-  "description": "Stremio/Nuvio catalog addon to browse movies and series by country, release year and TMDB rating. Deployable on Vercel, Node or Docker.",
+  "description": "Stremio/Nuvio catalog addon to browse movies and series by country, release year and TMDB rating. Deployable on Cloudflare Workers, Vercel, Node or Docker.",
   "main": "dist/node.js",
   "type": "module",
   "scripts": {
@@ -14,7 +14,10 @@
     "verify": "npm run typecheck && npm run test:unit",
     "test:integration": "tsx --test tests/catalogRoute.test.ts tests/tmdbClient.test.ts",
     "generate:logo": "node scripts/generate-logo.mjs",
-    "publish:stremio": "node scripts/publish-stremio.mjs"
+    "publish:stremio": "node scripts/publish-stremio.mjs",
+    "worker:dev": "wrangler dev --local",
+    "worker:check": "wrangler deploy --dry-run",
+    "worker:deploy": "wrangler deploy"
   },
   "keywords": [
     "stremio",
@@ -40,7 +43,8 @@
   "devDependencies": {
     "@types/node": "^22.10.2",
     "tsx": "^4.19.2",
-    "typescript": "^5.7.2"
+    "typescript": "^5.7.2",
+    "wrangler": "4.171.1"
   },
   "engines": {
     "node": ">=22"

@@ -10,6 +10,12 @@ import type { TmdbDiscoverResponse, TmdbExternalIds, TmdbMovieItem, TmdbTvItem }
 type TmdbItem = TmdbMovieItem | TmdbTvItem;
 type MediaType = 'movie' | 'series';
 type ResolvedCatalogBlock = { block: CatalogBlock; complete: boolean };
+export interface WorkersCatalogCache {
+  read(key: string): Promise<CatalogBlock | undefined>;
+  write(key: string, block: CatalogBlock): Promise<void>;
+}
+
+const WORKERS_SUBREQUEST_BUDGET = 48;
 
 /** Tiempo máximo de espera por request a TMDB (ms) */
 const FETCH_TIMEOUT_MS = 8000;
@@ -91,13 +97,20 @@ export const TMDB_GENRES: Record<number, { en: string; es: string }> = {
 
 export class TmdbClient {
   private baseUrl = 'https://api.themoviedb.org/3';
-  private readonly sharedIds = new SharedImdbIds();
+  private readonly sharedIds: SharedImdbIds;
   private readonly pendingBlocks = new Map<string, Promise<ResolvedCatalogBlock>>();
   private readonly pendingIds = new Map<string, Promise<string | null>>();
   private defaultApiKey: string;
+  private subrequestsLeft = WORKERS_SUBREQUEST_BUDGET;
 
-  constructor(apiKey?: string) {
+  constructor(apiKey?: string, private readonly workersCache?: WorkersCatalogCache) {
     this.defaultApiKey = apiKey ?? CONFIG.TMDB_API_KEY;
+    this.sharedIds = new SharedImdbIds(workersCache ? '' : undefined);
+  }
+
+  private reserveSubrequest(): void {
+    if (this.subrequestsLeft <= 0) throw new TmdbError('Workers subrequest budget exhausted');
+    this.subrequestsLeft--;
   }
 
   /**
@@ -119,9 +132,16 @@ export class TmdbClient {
    * helper, which originated here). Throws TmdbError if the final response is unsuccessful.
    */
   private async getJson<T>(path: string, params: URLSearchParams, apiKey: string): Promise<T> {
+    if (this.workersCache) this.reserveSubrequest();
     const { url, headers } = this.buildRequest(path, params, apiKey);
     try {
-      return await fetchJson<T>(url, { headers, timeoutMs: FETCH_TIMEOUT_MS, retries: MAX_RETRIES, label: `TMDB ${path}` });
+      return await fetchJson<T>(url, {
+        headers,
+        timeoutMs: FETCH_TIMEOUT_MS,
+        retries: this.workersCache ? 0 : MAX_RETRIES,
+        redirect: this.workersCache ? 'manual' : undefined,
+        label: `TMDB ${path}`
+      });
     } catch (err) {
       if (err instanceof UpstreamError) throw new TmdbError(err.message, err.status);
       throw new TmdbError(`TMDB unreachable at ${path}: ${String(err)}`);
@@ -176,17 +196,34 @@ export class TmdbClient {
 
     // Stremio counts titles already delivered. A TMDB block can shrink after filtering
     // and IMDb ID lookup, so advance by its visible count, including across empty blocks.
-    const pagesPerBlock = CONFIG.CATALOG_PAGE_SIZE / TMDB_PAGE_SIZE;
+    const pagesPerBlock = this.workersCache ? 1 : CONFIG.CATALOG_PAGE_SIZE / TMDB_PAGE_SIZE;
     let remaining = skip;
     let complete = true;
     for (let firstPage = 1; firstPage <= TMDB_MAX_PAGE; firstPage += pagesPerBlock) {
       const cacheKey = `${queryKey}:${firstPage}`;
-      let block = cacheService.getCatalog(cacheKey);
+      let block = this.workersCache ? undefined : cacheService.getCatalog(cacheKey);
+      if (this.workersCache) {
+        // A Worker isolates I/O by request. Share completed blocks via the Cache API,
+        // with credentials included in the hash so a cached block cannot bypass TMDB auth.
+        const workerKey = JSON.stringify([apiKey, cacheKey]);
+        this.reserveSubrequest();
+        block = await this.workersCache.read(workerKey);
+        if (!block) {
+          const resolved = await this.resolveCatalogBlock(type, firstPage, pagesPerBlock, fetchPage, apiKey, userLang, rpdbKey, minRating);
+          block = resolved.block;
+          if (resolved.complete) {
+            this.reserveSubrequest();
+            await this.workersCache.write(workerKey, block);
+          } else {
+            return { metas: [], complete: false };
+          }
+        }
+      }
       if (!block) {
         const pendingKey = JSON.stringify([apiKey, cacheKey]);
         let pending = this.pendingBlocks.get(pendingKey);
         if (!pending) {
-          pending = this.resolveCatalogBlock(type, firstPage, fetchPage, apiKey, userLang, rpdbKey, minRating)
+          pending = this.resolveCatalogBlock(type, firstPage, pagesPerBlock, fetchPage, apiKey, userLang, rpdbKey, minRating)
             .then((resolved) => {
               if (resolved.complete) cacheService.setCatalog(cacheKey, resolved.block);
               return resolved;
@@ -208,6 +245,7 @@ export class TmdbClient {
   private async resolveCatalogBlock(
     type: MediaType,
     firstPage: number,
+    pagesPerBlock: number,
     fetchPage: (page: number) => Promise<TmdbDiscoverResponse<TmdbItem>>,
     apiKey: string,
     userLang: NonNullable<AddonUserConfig['language']>,
@@ -216,7 +254,7 @@ export class TmdbClient {
   ): Promise<ResolvedCatalogBlock> {
     const first = await fetchPage(firstPage);
     const totalPages = Math.min(first.total_pages || 0, TMDB_MAX_PAGE);
-    const lastPage = Math.min(totalPages, firstPage + CONFIG.CATALOG_PAGE_SIZE / TMDB_PAGE_SIZE - 1);
+    const lastPage = Math.min(totalPages, firstPage + pagesPerBlock - 1);
     const rest = await Promise.all(
       Array.from({ length: Math.max(0, lastPage - firstPage) }, (_, i) => fetchPage(firstPage + i + 1))
     );
@@ -238,7 +276,11 @@ export class TmdbClient {
     // Resolve IMDb IDs with bounded concurrency (respects TMDB rate limits)
     let complete = true;
     const unresolved = await this.sharedIds.loadMissing(type, items.map(item => item.id));
-    const imdbIds = await mapWithConcurrency(items, CONFIG.TMDB_CONCURRENCY, async (item) => {
+    if (this.workersCache) {
+      const uncachedIds = items.filter(item => cacheService.getImdbId(type, item.id) === undefined).length;
+      if (uncachedIds + 1 > this.subrequestsLeft) throw new TmdbError('Workers subrequest budget exhausted');
+    }
+    const imdbIds = await mapWithConcurrency(items, this.workersCache ? 6 : CONFIG.TMDB_CONCURRENCY, async (item) => {
       try {
         return await this.lookupImdbId(type, item.id, apiKey);
       } catch (err) {

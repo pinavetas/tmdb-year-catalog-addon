@@ -24,6 +24,7 @@ export interface FetchJsonOptions {
   maxRetryAfterS?: number;
   /** Etiqueta para los mensajes de error (p. ej. «TMDB /discover/movie»). */
   label?: string;
+  redirect?: RequestInit['redirect'];
   signal?: AbortSignal;
 }
 
@@ -37,7 +38,7 @@ export async function fetchJson<T>(url: string, options: FetchJsonOptions = {}):
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
       const signal = options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs);
-      const res = await fetch(url, { headers, signal });
+      const res = await fetch(url, { headers, signal, redirect: options.redirect });
 
       if ((res.status === 429 || res.status >= 500) && attempt < retries) {
         const retryAfter = parseInt(res.headers.get('Retry-After') || '', 10);

@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
 import { CONFIG, resolveCountriesFromRegions } from '../config.js';
-import { tmdbClient, TmdbError } from '../services/tmdbClient.js';
+import { tmdbClient, TmdbClient, TmdbError, type WorkersCatalogCache } from '../services/tmdbClient.js';
 import { QueryParser, type ParsedFilters } from '../services/queryParser.js';
 import { decodeConfig, type AddonUserConfig } from '../types/config.js';
 import type { CatalogResponse, MetaPreview } from '../types/stremio.js';
@@ -129,8 +129,10 @@ export async function handleCatalog(c: Context): Promise<Response> {
   const parsed = QueryParser.parseExtra(getRawExtra(c));
   const filters: ParsedFilters = spec.kind === 'trending' ? { skip: parsed.skip, trending: true } : parsed;
   const userConfig = decodeConfig(c.req.param('config'));
+  const workersCache: WorkersCatalogCache | undefined = c.env?.workersCatalogCache;
+  const client = workersCache ? new TmdbClient('', workersCache) : tmdbClient;
 
-  if (!userConfig.tmdbApiKey && !tmdbClient.hasApiKey()) {
+  if (!userConfig.tmdbApiKey && !client.hasApiKey()) {
     return unconfiguredResponse(c, spec, filters);
   }
 
@@ -148,12 +150,13 @@ export async function handleCatalog(c: Context): Promise<Response> {
   applyCatalogPreset(spec, filters, userConfig);
 
   try {
-    const { metas, complete } = await tmdbClient.getCatalogResult(spec.type, filters, userConfig);
+    const { metas, complete } = await client.getCatalogResult(spec.type, filters, userConfig);
+    if (workersCache && !complete) return emptyResponse(c, 0);
 
     // Anonymous daily-active count (hash of the user's key; no-op unless configured)
     // Shared kit metrics. Identity = the user's TMDB key, exactly as before the kit, so existing
     // users keep the same anonymous hash (HMAC(USAGE_SALT, key)) and the history stays continuous.
-    if (userConfig.tmdbApiKey) getUsageCounter()?.record(userConfig.tmdbApiKey, c.req.header('user-agent'));
+    if (!workersCache && userConfig.tmdbApiKey) getUsageCounter()?.record(userConfig.tmdbApiKey, c.req.header('user-agent'));
 
     // Incomplete results (transient TMDB errors) or empty sets get short cache TTLs
     const fullCache = complete && metas.length > 0;

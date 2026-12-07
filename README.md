@@ -5,7 +5,7 @@
 [![Stremio Addon Protocol v3](https://img.shields.io/badge/Stremio_Protocol-v3-blue.svg)](https://github.com/Stremio/stremio-addon-sdk/tree/master/docs/protocol.md)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-blue.svg)](https://www.typescriptlang.org/)
 [![Hono](https://img.shields.io/badge/Framework-Hono-orange.svg)](https://hono.dev/)
-[![Deploy on Vercel](https://img.shields.io/badge/Deploy-Vercel-black.svg)](#️-deploy-on-vercel-recommended)
+[![Deploy on Cloudflare](https://img.shields.io/badge/Deploy-Cloudflare-F38020.svg)](#deploy-on-cloudflare-workers)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 ---
@@ -26,8 +26,8 @@
   * `year:2021 rating:7.5` → Explicit filter syntax
   * `>7.5 horror` → Genre/keyword with minimum score
 * **Universal Stream Compatibility:** Every title resolves to an IMDb ID (`tt...`), ensuring 100% compatibility with stream addons (Torrentio, Comet, Debrid providers) and player scrapers.
-* **Native Infinite Scroll:** Delivers 100-item blocks with `skip` pagination, fully compatible with continuous scroll in Stremio and Nuvio.
-* **Interactive Configurator ([/configure](https://tmdb-year-catalog-addon.vercel.app/configure)):** Pre-fills settings, generates one-click install links (`stremio://`), and supports copy-paste for Nuvio/Alder.
+* **Native Infinite Scroll:** Supports `skip` pagination in Stremio and Nuvio. Cloudflare returns up to 20 titles per response. Node and Vercel return up to 100.
+* **Interactive Configurator ([/configure](https://tmdb-year-catalog-addon.xtevl.workers.dev/configure)):** Pre-fills settings, generates one-click install links (`stremio://`), and supports copy-paste for Nuvio/Alder.
 
 ---
 
@@ -45,7 +45,7 @@
 
 You can use the live public instance right away:
 
-1. Open **[tmdb-year-catalog-addon.vercel.app/configure](https://tmdb-year-catalog-addon.vercel.app/configure)** in your browser.
+1. Open **[tmdb-year-catalog-addon.xtevl.workers.dev/configure](https://tmdb-year-catalog-addon.xtevl.workers.dev/configure)** in your browser.
 2. Enter your free TMDB API key (step-by-step 2-minute guide included on the page).
 3. *(Optional)* Add your RPDB key if you want rating badges stamped on poster art.
 4. Select your regions, minimum score, and language.
@@ -53,7 +53,22 @@ You can use the live public instance right away:
 
 ---
 
-## ☁️ Deploy on Vercel (Recommended)
+If you installed the old Vercel version, remove that copy and reinstall from the Cloudflare configurator using your own TMDB key.
+
+## Deploy on Cloudflare Workers
+
+The hosted instance uses Cloudflare Workers Free. Each installation supplies its own TMDB key. The Worker uses the Cloudflare Cache API for catalog pages and bounds upstream requests per invocation. It does not need a database or a shared API key.
+
+```bash
+npm ci
+npx wrangler whoami
+npm run worker:check
+npm run worker:deploy
+```
+
+Open `/configure` on the HTTPS origin printed by Wrangler. Use `npm run worker:dev` for local development.
+
+## Deploy on Vercel
 
 This project is built for zero-config deployment on Vercel using Hono. `src/app.ts` exports the default app, and Vercel automatically runs it as a Vercel Function with global Edge CDN caching.
 

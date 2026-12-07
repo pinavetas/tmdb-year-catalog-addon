@@ -1,7 +1,7 @@
 import test, { afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { TmdbClient, TmdbError } from '../src/services/tmdbClient.js';
-import { cacheService } from '../src/services/cacheService.js';
+import { cacheService, type CatalogBlock } from '../src/services/cacheService.js';
 import { installFakeTmdb, type FakeTmdb } from './helpers.js';
 
 let fake: FakeTmdb | undefined;
@@ -92,6 +92,44 @@ test('TmdbClient (mock): drops items without IMDb ID', async () => {
   const metas = await client.getCatalog('movie', { skip: 0 });
   assert.equal(metas.length, 18);
   assert.ok(metas.every((m) => /^tt\d+$/.test(m.id)));
+});
+
+test('Workers paginate by visible titles across isolates without exceeding the request budget', async () => {
+  fake = installFakeTmdb({ totalResults: 180, withoutImdb: new Set([2, 5]) });
+  const blocks = new Map<string, CatalogBlock>();
+  const createClient = () => new TmdbClient('fakekey1234567890', {
+    read: async (key) => blocks.get(key),
+    write: async (key, block) => { blocks.set(key, block); }
+  });
+  let skip = 0;
+  for (const [firstId, count] of [['tt0000001', 18], ['tt0000021', 20], ['tt0000041', 20], ['tt0000061', 20]] as const) {
+    cacheService.clearAll();
+    fake.calls.length = 0;
+    const result = await createClient().getCatalogResult('movie', { skip });
+    assert.equal(result.complete, true);
+    assert.equal(result.metas.length, count);
+    assert.equal(result.metas[0].id, firstId);
+    assert.ok(fake.calls.length <= 21);
+    skip += count;
+  }
+});
+
+test('Workers stop at the request budget and keep completed pages for a retry', async () => {
+  fake = installFakeTmdb({ totalResults: 65, withoutImdb: new Set(Array.from({ length: 60 }, (_, i) => i + 1)) });
+  const blocks = new Map<string, CatalogBlock>();
+  const createClient = () => new TmdbClient('fakekey1234567890', {
+    read: async (key) => blocks.get(key),
+    write: async (key, block) => { blocks.set(key, block); }
+  });
+  await assert.rejects(createClient().getCatalogResult('movie', { skip: 0 }), /Workers subrequest budget exhausted/);
+  assert.equal(blocks.size, 2);
+  assert.ok(fake.calls.length <= 48);
+
+  cacheService.clearAll();
+  const result = await createClient().getCatalogResult('movie', { skip: 0 });
+  assert.equal(result.complete, true);
+  assert.equal(result.metas.length, 5);
+  assert.equal(result.metas[0].id, 'tt0000061');
 });
 
 test('TmdbClient (mock): builds discover params (countries OR, rating, year capped at today)', async () => {
