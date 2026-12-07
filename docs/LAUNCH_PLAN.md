@@ -14,7 +14,7 @@ Before registering in public directories or sharing on Reddit, ensure the GitHub
 4. Confirm the confirmation prompt.
 5. In **About** (top-right of repository homepage):
    - **Description:** `A modern, lightweight Stremio catalog addon to browse movies and series by release year/decade, origin region, and TMDB rating, with smart search and optional RPDB poster badges.`
-   - **Website:** `https://tmdb-year-catalog-addon.vercel.app/configure`
+   - **Website:** `https://tmdb-year-catalog-addon.xtevl.workers.dev/configure`
    - **Topics/Tags:** `stremio`, `stremio-addon`, `tmdb`, `movies`, `series`, `ratings`, `typescript`, `hono`, `rpdb`
 
 ---
@@ -29,9 +29,9 @@ This is the modern community catalog database consulted by Stremio, Nuvio, and c
 3. Click **"Submit Addon"**.
 4. Fill in the submission form:
    - **Addon Name:** `TMDB Catalog: Year, Country & Rating`
-   - **Manifest URL:** `https://tmdb-year-catalog-addon.vercel.app/manifest.json` *(Important: Submit the bare URL without any `:config` prefix or personal keys)*.
+   - **Manifest URL:** `https://tmdb-year-catalog-addon.xtevl.workers.dev/manifest.json` *(Important: Submit the bare URL without any `:config` prefix or personal keys)*.
    - **Author:** `pinavetas`
-   - **Icon URL:** `https://tmdb-year-catalog-addon.vercel.app/logo.png`
+   - **Icon URL:** `https://tmdb-year-catalog-addon.xtevl.workers.dev/logo.png`
    - **Short Description:**
      ```text
      Explore top movies and series by origin region (Europe, Spain, Hollywood, Latin America, Asia), release year/decade, and TMDB user rating. Features natural language search ("2023 8+", "dune 2024"), official genre badges, and optional RPDB posters. Compatible with Stremio, Nuvio, and Alder.
@@ -46,7 +46,7 @@ This registers your addon in Stremio's legacy central directory API (`api.strem.
 Run the automated publisher script from the project root:
 
 ```bash
-npm.cmd run publish:stremio -- https://tmdb-year-catalog-addon.vercel.app/manifest.json
+npm.cmd run publish:stremio -- https://tmdb-year-catalog-addon.xtevl.workers.dev/manifest.json
 ```
 
 Verify that the output returns `Published TMDB Catalog: Year, Country & Rating v1.1.0: ok`.
@@ -88,7 +88,7 @@ Most default catalogs sort by generic popularity without letting you explore by 
 
 ### 🚀 How to Install
 
-1. Open the Web Configurator: **https://tmdb-year-catalog-addon.vercel.app/configure**
+1. Open the Web Configurator: **https://tmdb-year-catalog-addon.xtevl.workers.dev/configure**
 2. Paste your free TMDB API Key (step-by-step 2-minute guide included right on the page).
 3. *(Optional)* Add your RPDB key and customize your rating cutoff and origin countries.
 4. Click **«Install in Stremio»** (or copy the manifest URL into Nuvio / Alder).

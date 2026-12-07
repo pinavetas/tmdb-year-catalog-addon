@@ -24,6 +24,7 @@ test('Configure Route: GET /configure returns HTML with inputs', async () => {
   assert.ok(html.includes('id="enableTrendingSeries"'));
   assert.ok(html.includes('id="installStremioBtn"'));
   assert.ok(html.includes('id="installWebBtn"'));
+  assert.ok(!html.includes('/_vercel/insights/script.js'));
 });
 
 test('Configure Route: GET /:config/configure works for already configured addons', async () => {

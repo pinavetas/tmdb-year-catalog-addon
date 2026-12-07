@@ -1,4 +1,6 @@
 import type { Context } from 'hono';
+import { isVercelRuntime } from '../kit/platform.js';
+import { ANALYTICS_SNIPPET } from '../kit/ui/client.js';
 import { requestLang } from '../kit/ui/i18n.js';
 import { CONFIGURE_HTML } from '../views/configurePage.js';
 
@@ -16,5 +18,6 @@ import { CONFIGURE_HTML } from '../views/configurePage.js';
 export function renderConfigure(c: Context): string {
   c.header('Vary', 'Accept-Language');
   const lang = requestLang(c.req.header('accept-language'), c.req.param('config'));
-  return CONFIGURE_HTML.replace('<html lang="en">', () => `<html lang="${lang}">`);
+  const html = CONFIGURE_HTML.replace('<html lang="en">', () => `<html lang="${lang}">`);
+  return isVercelRuntime() ? html.replace('</head>', () => `${ANALYTICS_SNIPPET}\n</head>`) : html;
 }
